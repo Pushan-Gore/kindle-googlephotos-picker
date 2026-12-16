@@ -8,6 +8,8 @@ APP_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd) || exit 1
 PHOTO_DIR="$APP_DIR/photos"
 LOG=${KINDLE_GPHOTOS_LOG:-/mnt/us/gphotos.log}
 INTERVAL_SECONDS=60
+KINDLE_GPHOTOS_ONCE=0
+KINDLE_GPHOTOS_NO_SUSPEND=1
 # Environment overrides for non-suspending manual testing only.
 [ -n "${KINDLE_GPHOTOS_INTERVAL:-}" ] && INTERVAL_SECONDS=$KINDLE_GPHOTOS_INTERVAL
 case "$INTERVAL_SECONDS" in *[!0-9]*|'') echo 'Invalid interval' >&2; exit 1 ;; esac
@@ -36,14 +38,29 @@ COUNT=$(list_photos | wc -l | tr -d ' ')
 if command -v lipc-set-prop >/dev/null 2>&1; then
     lipc-set-prop com.lab126.powerd preventScreenSaver 1 >/dev/null 2>&1 || :
 fi
+
+STATUSBAR_WAS_RUNNING=0
+if [ -x /sbin/status ] &&
+   /sbin/status statusbar 2>/dev/null | grep -q 'start/running'; then
+    if /sbin/stop statusbar >/dev/null 2>&1; then
+        STATUSBAR_WAS_RUNNING=1
+    fi
+fi
+
+restore_statusbar() {
+    if [ "$STATUSBAR_WAS_RUNNING" = 1 ]; then
+        /sbin/start statusbar >/dev/null 2>&1 || :
+    fi
+}
+trap restore_statusbar 0
+trap 'exit 0' 1 2 15
+
 log "Starting local slideshow: $COUNT photos; interval ${INTERVAL_SECONDS}s"
 INDEX_FILE="$APP_DIR/.slideshow-index"
 index=0
 [ -f "$INDEX_FILE" ] && read -r index < "$INDEX_FILE"
 case "$index" in *[!0-9]*|'') index=0 ;; esac
 
-KINDLE_GPHOTOS_ONCE=0
-KINDLE_GPHOTOS_NO_SUSPEND=1
 while :; do
     COUNT=$(list_photos | wc -l | tr -d ' ')
     [ "$COUNT" -gt 0 ] || fail 'Photo directory became empty'
@@ -55,7 +72,7 @@ while :; do
         printf '%s\n' "$index" > "$INDEX_FILE"
         log "Displayed image $index/$COUNT"
     else
-	fail "FBInk failed to display image $index: $image"
+        fail "FBInk failed to display image $index: $image"
     fi
     [ "${KINDLE_GPHOTOS_ONCE:-0}" = 1 ] && break
     if [ "${KINDLE_GPHOTOS_NO_SUSPEND:-0}" = 1 ]; then
