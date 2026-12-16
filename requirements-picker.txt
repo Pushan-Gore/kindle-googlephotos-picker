@@ -1,0 +1,4 @@
+google-auth-oauthlib>=1.2,<2
+google-auth>=2.20,<3
+requests>=2.31,<3
+Pillow>=10,<14

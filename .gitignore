@@ -1,0 +1,14 @@
+client_secret.json
+*token*.json
+photos/
+**/photos/
+*.part
+__pycache__/
+.slideshow-index
+.slideshow-pid
+pending-picker.json
+picker-url.txt
+*.log
+fbink
+fbdepth
+*.backup-*
